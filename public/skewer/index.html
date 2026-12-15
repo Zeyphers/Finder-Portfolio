@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<base href="/skewer/">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Skewer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --font-ui: 'Silkscreen', ui-monospace, monospace;
+    --text-scale: 1.2;
+    --ui-scale: 1.25;
+    --px: 3px;   /* one game pixel at the current UI SCALE, set by sizeHud() in main.js */
+    --upx: max(var(--px), 2.2px);   /* menu art pixel: never so small that buttons get too short to tap */
+    --ui-panel: url('art/ui_placeholders.svg#v-panel-frame');
+    --ui-btn: url('art/ui_placeholders.svg#v-button');
+    --ui-btn-hover: url('art/ui_placeholders.svg#v-button-hover');
+  }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden; background: #000;
+    font-family: var(--font-ui); color: #b9b08a; user-select: none;
+  }
+  canvas { display: block; cursor: crosshair; }
+
+  #hud { position: fixed; inset: 0; pointer-events: none; transition: opacity .15s; }
+  #hud.is-hidden { opacity: 0; visibility: hidden; }
+
+  #wave {
+    position: absolute; top: 16px; left: 18px;
+    font-size: calc(22px * var(--text-scale)); letter-spacing: .12em;
+    text-shadow: 0 2px 6px #000;
+  }
+  #hud-depth { color: #e8dcae; }
+  #hud-nests { display: block; margin-top: 6px; color: #e8c84a; }   /* the nest scent's yellow */
+  #hud-nests.open { color: #d8ff60; }
+  #fps {
+    position: fixed; top: 16px; right: 18px; z-index: 15; pointer-events: none;
+    font-size: calc(13px * var(--text-scale)); letter-spacing: .12em;
+    color: #d8ff60; background: #0009; padding: 5px 10px; border: 1px solid #3c3522;
+    display: none;
+  }
+  #hud-bars { position: absolute; pointer-events: none; }   /* placed and sized by sizeHud() in main.js */
+  #veins { display: block; image-rendering: pixelated; cursor: default; filter: drop-shadow(0 0 6px #000); }
+  #heal { position: absolute; left: 4px; bottom: 100%; font-size: calc(16px * var(--text-scale)); color: #9cff5a; text-shadow: 0 0 8px #000; opacity: 0; }
+  #heal.pop { animation: pop 1.2s ease-out; }
+  @keyframes pop { 0% { opacity: 1; transform: translateY(4px) scale(1.4); } 20% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-14px); } }
+
+  #msg { position: absolute; top: 40%; width: 100%; text-align: center; font-size: calc(26px * var(--text-scale)); letter-spacing: .24em; text-shadow: 0 0 12px #000; }
+  #tip { position: absolute; top: calc(40% + 44px * var(--text-scale)); width: 100%; text-align: center; font-size: calc(13px * var(--text-scale)); letter-spacing: .14em; text-shadow: 0 0 8px #000; }
+  #minimap { position: absolute; right: 16px; bottom: 16px; border-radius: 50%; }   /* bottom left is the health HUD */
+
+  #tut {
+    position: absolute; top: 13%; width: 100%; padding: 0 8%; box-sizing: border-box;
+    text-align: center; font-size: calc(26px * var(--text-scale)); letter-spacing: .06em;
+    line-height: 1.28; color: #e8dcae; text-shadow: 0 0 14px #000, 0 0 4px #000, 0 2px 2px #000;
+  }
+  /* --- Touch controls: only on phones and tablets (body.mobile, set in main.js) --- */
+  html, body { overscroll-behavior: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+  canvas { touch-action: none; }   /* the game canvas takes every touch; menus can still scroll */
+  body:not(.mobile) .touch-only, #rotate { display: none; }
+  body.mobile .touch-only { display: block; }
+  body.mobile .controls-grid.touch-only { display: grid; }
+  body.mobile .desktop-only, body.mobile .pause-hint, body.mobile #minimap { display: none !important; }
+  body.mobile #tut { pointer-events: auto; }   /* tap the prompt to skip the tutorial */
+  #stick { display: none; position: absolute; width: 0; height: 0; pointer-events: none; }
+  #stick::before, #stick-knob { content: ''; position: absolute; border-radius: 50%; }
+  #stick::before { left: -55px; top: -55px; width: 110px; height: 110px; border: 3px solid #b9b08a66; background: #0004; box-sizing: border-box; }
+  #stick-knob { left: -24px; top: -24px; width: 48px; height: 48px; background: #e8dcaecc; box-shadow: 0 0 8px #000; }
+  #m-leap, #m-pause {
+    position: fixed; z-index: 12; border: 3px solid #4a4030; background: #1a1510cc; color: #e8dcae;
+    font-family: var(--font-ui); letter-spacing: .1em; padding: 0; touch-action: none;
+  }
+  #m-leap { right: calc(22px + env(safe-area-inset-right)); bottom: 22px; width: 92px; height: 92px; border-radius: 50%; font-size: 15px; }
+  #m-leap:active { background: #c9a640cc; color: #1a1510; }
+  #m-pause { right: calc(16px + env(safe-area-inset-right)); top: 14px; width: 46px; height: 46px; font-size: 16px; }
+  body.mobile #hud.is-hidden ~ #m-leap, body.mobile #hud.is-hidden ~ #m-pause { display: none; }
+  @media (orientation: portrait) {
+    body.mobile #rotate {
+      display: flex; position: fixed; inset: 0; z-index: 100; background: #000;
+      flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+      color: #e8dcae; font-size: 20px; letter-spacing: .14em; text-align: center; padding: 30px;
+    }
+    #rotate b { font-size: 54px; display: inline-block; animation: tilt 2s ease-in-out infinite; }
+    @keyframes tilt { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(90deg); } }
+  }
+  #tut small { display: block; margin-top: 10px; font-size: calc(14px * var(--text-scale)); letter-spacing: .1em; opacity: .65; }
+  #stats {
+    position: absolute; top: 54px; left: 16px;
+    font-family: ui-monospace, Menlo, monospace;
+    font-size: calc(11px * var(--text-scale)); line-height: 1.45; white-space: pre;
+    background: #000b; border: 1px solid #3c3522; padding: 8px 10px; display: none;
+  }
+
+  /* Shared menu overlay styling (Splash & Pause) */
+  .overlay {
+    position: fixed; inset: 0; z-index: 20;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 20px; box-sizing: border-box;
+  }
+  .overlay.hidden { display: none; }
+
+  #splash {
+    background: radial-gradient(circle at center, #0000 32%, #0006 82%, #000b 100%);
+  }
+  #splash.fading-out {
+    pointer-events: none;
+  }
+  #pause {
+    background: #050403b8;
+    backdrop-filter: blur(2px);
+  }
+  #pause.from-splash {
+    background: radial-gradient(circle at center, #0000 32%, #0006 82%, #000b 100%);
+    backdrop-filter: none;
+  }
+
+  .title-wrap {
+    position: relative; width: min(calc(130 * var(--upx)), 92vw); aspect-ratio: 130 / 35;   /* the crest art is 130x35 pixels */
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    margin-bottom: 24px;
+  }
+  .title-wrap img {
+    position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none;
+    image-rendering: pixelated;
+  }
+  .title-wrap h1 {
+    position: relative; margin: 0; font-size: calc(43px * var(--text-scale));
+    letter-spacing: .2em; color: #e8dcae; text-shadow: 0 3px 12px #000;
+    text-align: center;
+  }
+  #splash .btn-stack { width: min(360px, 88vw); gap: 12px; }
+  #version { position: absolute; right: 14px; bottom: 10px; font-size: calc(12px * var(--text-scale)); letter-spacing: .12em; color: #8a8060; }
+  #splash .menu-btn { padding: 0 28px; font-size: calc(18px * var(--text-scale)); }
+
+  .panel {
+    position: relative; isolation: isolate; width: min(560px, 92vw); max-height: 88vh; overflow-y: auto;
+    padding: 30px 42px; box-sizing: border-box;
+    background: transparent;
+    display: flex; flex-direction: column; align-items: center; gap: 10px;
+  }
+  .panel::before {
+    content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+    border-style: solid; border-width: 0;   /* 9-slice: 10-pixel corners stay square, only the plain edges stretch */
+    border-image: var(--ui-panel) 10 fill / calc(10 * var(--upx)) stretch;
+    image-rendering: pixelated;
+  }
+  .panel[data-view="controls"] { width: min(calc(580px + 110px * var(--text-scale)), 95vw); }
+  .panel[data-view="settings"] { width: min(calc(780px + 140px * var(--text-scale)), 95vw); padding: 34px 48px; }
+  .panel h2 {
+    margin: 0; font-size: calc(22px * var(--text-scale));
+    letter-spacing: .2em; color: #e8dcae; text-align: center;
+  }
+  .ui-divider { width: calc(90 * var(--upx)); max-width: 75%; height: calc(8 * var(--upx)); object-fit: fill; pointer-events: none; margin-bottom: 4px; image-rendering: pixelated; }
+
+  .btn-stack { display: flex; flex-direction: column; gap: 10px; width: min(300px, 100%); align-items: center; }
+  .menu-btn {
+    position: relative; isolation: isolate;
+    width: 100%; min-height: calc(18 * var(--upx)); padding: 0 24px; border: none; cursor: pointer;   /* 18 = the art's height */
+    font-family: var(--font-ui); font-size: calc(15px * var(--text-scale)); letter-spacing: .16em;
+    color: #d9cfa8; background: transparent;
+    text-shadow: 0 2px 4px #000; transition: color .12s, transform .12s;
+  }
+  .menu-btn::before {
+    content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+    border-style: solid; border-width: 0;   /* the bevelled ends keep their pixels; only the plain middle stretches sideways */
+    border-image: var(--ui-btn) 9 6 fill / 50% calc(6 * var(--upx)) stretch;
+    image-rendering: pixelated;
+  }
+  .menu-btn:hover, .menu-btn:focus-visible {
+    outline: none; color: #d8ff60; transform: scale(1.02);
+  }
+  .menu-btn:hover::before, .menu-btn:focus-visible::before {
+    border-image-source: var(--ui-btn-hover);
+  }
+
+  .view { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .view.hidden { display: none; }
+
+  .controls-grid {
+    width: 100%; display: grid; grid-template-columns: auto 1fr; gap: 10px 20px;
+    font-size: calc(13.5px * var(--text-scale)); line-height: 1.45; margin: 4px 0 8px;
+  }
+  .key-cap {
+    color: #d8ff60; letter-spacing: .08em; white-space: nowrap; text-align: right;
+  }
+  .key-desc { color: #b9b08a; }
+
+  .settings-list {
+    width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 32px; margin: 4px 0 8px;
+  }
+  @media (max-width: 780px) { .settings-list { grid-template-columns: 1fr; } }
+  .setting-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0;
+    font-size: calc(14px * var(--text-scale)); letter-spacing: .07em;
+    padding: 7px 4px; border-bottom: 1px solid #2a2417;
+  }
+  .setting-row label { color: #d9cfa8; white-space: nowrap; }
+  .setting-ctrl { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+  .toggle-btn, .small-btn {
+    min-width: 74px; padding: 6px 12px; cursor: pointer;
+    font-family: var(--font-ui); font-size: calc(13px * var(--text-scale)); letter-spacing: .08em;
+    color: #b9b08a; background: #18140d; border: 2px solid #6c603a; outline: 1px solid #000;
+  }
+  .toggle-btn[aria-pressed="true"] { color: #d8ff60; border-color: #d8ff60; background: #232012; }
+  .toggle-btn:hover, .small-btn:hover { border-color: #c9a640; color: #e8dcae; }
+  input[type="range"] {
+    width: 100px; accent-color: #c9a640; cursor: pointer;
+  }
+  .val-readout {
+    min-width: 58px; text-align: right; color: #9e8c54; font-size: calc(13px * var(--text-scale));
+  }
+  .setting-row:last-child:nth-child(odd) {
+    grid-column: 1 / -1; justify-self: center; min-width: 56%; gap: 22px;
+  }
+  .pause-hint {
+    font-size: calc(11px * var(--text-scale)); color: #7d6e42; letter-spacing: .12em; margin-top: 2px;
+  }
+
+  #dither-fade {
+    position: fixed; inset: 0; width: 100%; height: 100%; z-index: 25;
+    pointer-events: none; image-rendering: pixelated; display: none;
+  }
+  #loader { z-index: 30; background: #000; }
+  .px-spin {
+    width: 48px; height: 48px; image-rendering: pixelated;
+    animation: spin8 .8s steps(8, end) infinite;
+  }
+  @keyframes spin8 { to { transform: rotate(360deg); } }
+  /* (last, so it wins over the rules above) landscape phones are short: shrink the big text and the menus to fit */
+  @media (max-height: 520px) {
+    #tut { top: 6%; padding: 0 25%; font-size: calc(16px * var(--text-scale)); }   /* clear of the top-left text */
+    #tut small { font-size: calc(11px * var(--text-scale)); margin-top: 4px; }
+    #msg { font-size: calc(17px * var(--text-scale)); }
+    #wave { font-size: calc(15px * var(--text-scale)); }
+    .title-wrap { margin-bottom: 8px; }
+    .title-wrap h1 { font-size: calc(28px * var(--text-scale)); }
+    #splash .btn-stack { gap: 6px; }
+    #splash .menu-btn, .menu-btn { padding: 0 20px; font-size: calc(13px * var(--text-scale)); }
+    .overlay { padding: 8px; }
+    .panel { max-height: calc(100vh - 16px); padding: 14px 24px !important; gap: 6px; }
+    .panel h2 { font-size: calc(16px * var(--text-scale)); }
+    .ui-divider { margin-bottom: 0; }
+  }
+</style>
+</head>
+<body>
+<div id="fps">0 FPS</div>
+
+<div id="hud" class="is-hidden">
+  <div id="wave"><span id="hud-depth"></span><span id="hud-nests"></span></div>
+  <div id="hud-bars">
+    <canvas id="veins"></canvas>
+    <div id="heal"></div>
+  </div>
+  <div id="msg"></div>
+  <div id="tut"></div>
+  <div id="tip"></div>
+  <div id="stats"></div>
+  <div id="stick"><div id="stick-knob"></div></div>
+</div>
+<button id="m-leap" class="touch-only">LEAP</button>
+<button id="m-pause" class="touch-only" aria-label="Pause">II</button>
+
+<canvas id="dither-fade"></canvas>
+
+<div id="loader" class="overlay">
+  <svg class="px-spin" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-label="Loading">
+    <rect x="5" y="0" width="2" height="2" fill="#d8ff60"/>
+    <rect x="8" y="1" width="2" height="2" fill="#c9a640"/>
+    <rect x="10" y="5" width="2" height="2" fill="#9e8c54"/>
+    <rect x="8" y="9" width="2" height="2" fill="#7d6e42"/>
+    <rect x="5" y="10" width="2" height="2" fill="#5c5234"/>
+    <rect x="2" y="9" width="2" height="2" fill="#463f28"/>
+    <rect x="0" y="5" width="2" height="2" fill="#322c1d"/>
+    <rect x="2" y="1" width="2" height="2" fill="#242015"/>
+  </svg>
+</div>
+
+<!-- SPLASH SCREEN (hidden until the world is generated and warmed up) -->
+<div id="splash" class="overlay hidden">
+  <div class="title-wrap">
+    <img id="img-crest" src="art/ui_placeholders.svg#v-title-crest" alt="">
+    <h1>SKEWER</h1>
+  </div>
+  <div class="btn-stack">
+    <button id="btn-play" class="menu-btn">ENTER CAVES</button>
+    <button id="btn-splash-controls" class="menu-btn">CONTROLS</button>
+    <button id="btn-splash-settings" class="menu-btn">SETTINGS</button>
+  </div>
+  <div id="version">v1.1</div>
+</div>
+
+<!-- PAUSE / MENU OVERLAY -->
+<div id="pause" class="overlay hidden">
+  <div class="panel">
+    <div id="view-main" class="view">
+      <h2>PAUSED</h2>
+      <img class="ui-divider" src="art/ui_placeholders.svg#v-divider" alt="">
+      <div class="btn-stack">
+        <button id="btn-resume" class="menu-btn">RESUME</button>
+        <button id="btn-controls" class="menu-btn">CONTROLS</button>
+        <button id="btn-settings" class="menu-btn">SETTINGS</button>
+        <button id="btn-restart" class="menu-btn">RESTART RUN</button>
+        <button id="btn-title" class="menu-btn">TITLE SCREEN</button>
+      </div>
+      <div class="pause-hint">ESC TO RESUME</div>
+    </div>
+
+    <div id="view-controls" class="view hidden">
+      <h2>CONTROLS</h2>
+      <img class="ui-divider" src="art/ui_placeholders.svg#v-divider" alt="">
+      <div class="controls-grid touch-only">
+        <span class="key-cap">LEFT SIDE</span><span class="key-desc">Drag to crawl along floors, walls &amp; ceilings</span>
+        <span class="key-cap">TAP</span><span class="key-desc">Stab where you tap · Hold in midair to Plunge</span>
+        <span class="key-cap">DRAG RIGHT SIDE</span><span class="key-desc">Turn camera</span>
+        <span class="key-cap">LEAP</span><span class="key-desc">Hold to charge Leap · Tap to hop</span>
+        <span class="key-cap">II</span><span class="key-desc">Pause / Menu</span>
+      </div>
+      <div class="controls-grid desktop-only">
+        <span class="key-cap">W A S D</span><span class="key-desc">Crawl along floors, walls &amp; ceilings</span>
+        <span class="key-cap">MOUSE</span><span class="key-desc">Aim needle</span>
+        <span class="key-cap">LEFT CLICK</span><span class="key-desc">Stab · Hold in midair to Plunge</span>
+        <span class="key-cap">RIGHT CLICK</span><span class="key-desc">Hold to charge, release to Swipe</span>
+        <span class="key-cap">SPACE</span><span class="key-desc">Hold to charge Leap · Tap to hop</span>
+        <span class="key-cap">Q / E</span><span class="key-desc">Turn camera</span>
+        <span class="key-cap">SCROLL</span><span class="key-desc">Zoom camera</span>
+        <span class="key-cap">HOLD T (3S)</span><span class="key-desc">Restart tutorial</span>
+        <span class="key-cap">ESC</span><span class="key-desc">Pause / Menu</span>
+      </div>
+      <div class="btn-stack">
+        <button id="btn-controls-back" class="menu-btn">BACK</button>
+      </div>
+    </div>
+
+    <div id="view-settings" class="view hidden">
+      <h2>SETTINGS</h2>
+      <img class="ui-divider" src="art/ui_placeholders.svg#v-divider" alt="">
+      <div class="settings-list">
+        <div class="setting-row">
+          <label>FPS COUNTER</label>
+          <div class="setting-ctrl">
+            <button id="opt-fps" class="toggle-btn" aria-pressed="false">OFF</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <label>PS1 MODE</label>
+          <div class="setting-ctrl">
+            <button id="opt-ps1" class="toggle-btn" aria-pressed="true">ON</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <label>SHOW UI</label>
+          <div class="setting-ctrl">
+            <button id="opt-hud" class="toggle-btn" aria-pressed="true">ON</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <label for="opt-uiscale">UI SCALE</label>
+          <div class="setting-ctrl">
+            <input id="opt-uiscale" type="range" min="0.8" max="1.6" step="0.05" value="1.25">
+            <span id="val-uiscale" class="val-readout">125%</span>
+          </div>
+        </div>
+        <div class="setting-row">
+          <label>MINIMAP</label>
+          <div class="setting-ctrl">
+            <button id="opt-map" class="toggle-btn" aria-pressed="false">OFF</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <label for="opt-mapsize">MAP SIZE</label>
+          <div class="setting-ctrl">
+            <input id="opt-mapsize" type="range" min="140" max="480" step="10" value="360">
+            <span id="val-mapsize" class="val-readout">360px</span>
+          </div>
+        </div>
+        <div class="setting-row">
+          <label for="opt-textsize">TEXT SIZE</label>
+          <div class="setting-ctrl">
+            <input id="opt-textsize" type="range" min="0.8" max="1.6" step="0.05" value="1.2">
+            <span id="val-textsize" class="val-readout">120%</span>
+          </div>
+        </div>
+        <div class="setting-row">
+          <label for="opt-sfxvol">SFX VOLUME</label>
+          <div class="setting-ctrl">
+            <input id="opt-sfxvol" type="range" min="0" max="1" step="0.05" value="0.8">
+            <span id="val-sfxvol" class="val-readout">80%</span>
+          </div>
+        </div>
+        <div class="setting-row">
+          <label for="opt-musicvol">MUSIC VOLUME</label>
+          <div class="setting-ctrl">
+            <input id="opt-musicvol" type="range" min="0" max="1" step="0.05" value="0.6">
+            <span id="val-musicvol" class="val-readout">60%</span>
+          </div>
+        </div>
+        <div class="setting-row">
+          <label>RUN STATS</label>
+          <div class="setting-ctrl">
+            <button id="opt-stats" class="toggle-btn" aria-pressed="false">OFF</button>
+            <button id="btn-export-stats" class="small-btn">EXPORT</button>
+          </div>
+        </div>
+      </div>
+      <div class="btn-stack">
+        <button id="btn-settings-back" class="menu-btn">BACK</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="game.js"></script>
+<div id="rotate"><b>📱</b>TURN YOUR PHONE SIDEWAYS TO PLAY</div>
+</body>
+</html>

@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800">
+  <!--
+    Skewer UI Placeholder Art Sheet (Adobe Illustrator Editable)
+    ==============================================================
+    Each piece sits in its own named layer (<g id="...">) and region (<view id="v-..." viewBox="...">).
+    Open this file in Adobe Illustrator, replace or restyle the artwork inside each group's bounds,
+    and save back to this same path — the game loads individual slices directly from #v-* views.
+  -->
+
+  <!-- Slice views used by index.html / CSS (preserveAspectRatio="none" keeps strict slice bounds with zero neighbor bleed) -->
+  <view id="v-title-crest" viewBox="40 40 520 140" preserveAspectRatio="none"/>
+  <view id="v-panel-frame" viewBox="40 210 520 340" preserveAspectRatio="none"/>
+  <view id="v-button" viewBox="620 40 360 72" preserveAspectRatio="none"/>
+  <view id="v-button-hover" viewBox="620 130 360 72" preserveAspectRatio="none"/>
+  <view id="v-divider" viewBox="620 230 360 32" preserveAspectRatio="none"/>
+  <view id="v-hud-bar" viewBox="620 290 360 44" preserveAspectRatio="none"/>
+  <view id="v-minimap-frame" viewBox="620 360 280 280"/>
+
+  <!-- 1. TITLE CREST (x:40 y:40 w:520 h:140) -->
+  <g id="ui-title-crest">
+    <path d="M56,110 L96,64 L504,64 L544,110 L504,156 L96,156 Z" fill="#14110b" fill-opacity="0.72" stroke="#9e8c54" stroke-width="2"/>
+    <path d="M72,110 L104,74 L496,74 L528,110 L496,146 L104,146 Z" fill="none" stroke="#5c5234" stroke-width="1"/>
+    <!-- Left & right mandible accents + center stinger spire -->
+    <path d="M96,110 L58,92 L76,110 L58,128 Z" fill="#c9a640"/>
+    <path d="M504,110 L542,92 L524,110 L542,128 Z" fill="#c9a640"/>
+    <path d="M300,44 L310,64 L300,72 L290,64 Z" fill="#d8ff60"/>
+    <path d="M300,176 L308,156 L300,148 L292,156 Z" fill="#9e8c54"/>
+    <circle cx="122" cy="110" r="3" fill="#d8ff60"/>
+    <circle cx="478" cy="110" r="3" fill="#d8ff60"/>
+  </g>
+
+  <!-- 2. MENU PANEL FRAME (x:40 y:210 w:520 h:340) -->
+  <g id="ui-panel-frame">
+    <polygon points="62,216 538,216 554,232 554,528 538,544 62,544 46,528 46,232" fill="#0d0b08" fill-opacity="0.92" stroke="#7d6e42" stroke-width="2" vector-effect="non-scaling-stroke"/>
+    <polygon points="70,224 530,224 546,240 546,520 530,536 70,536 54,520 54,240" fill="none" stroke="#3c3522" stroke-width="1" vector-effect="non-scaling-stroke"/>
+    <!-- Chitin corner notches -->
+    <path d="M46,250 L46,232 L62,216 L80,216" fill="none" stroke="#c9a640" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
+    <path d="M520,216 L538,216 L554,232 L554,250" fill="none" stroke="#c9a640" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
+    <path d="M46,510 L46,528 L62,544 L80,544" fill="none" stroke="#c9a640" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
+    <path d="M520,544 L538,544 L554,528 L554,510" fill="none" stroke="#c9a640" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
+  </g>
+
+  <!-- 3. BUTTON FRAME NORMAL (x:620 y:40 w:360 h:72) -->
+  <g id="ui-button">
+    <polygon points="636,46 964,46 974,76 964,106 636,106 626,76" fill="#17140d" fill-opacity="0.85" stroke="#786b42" stroke-width="2"/>
+    <polygon points="642,52 958,52 966,76 958,100 642,100 634,76" fill="none" stroke="#3d3622" stroke-width="1"/>
+    <polygon points="626,76 638,70 638,82" fill="#9e8c54"/>
+    <polygon points="974,76 962,70 962,82" fill="#9e8c54"/>
+  </g>
+
+  <!-- 4. BUTTON FRAME HOVER / ACTIVE (x:620 y:130 w:360 h:72) -->
+  <g id="ui-button-hover">
+    <polygon points="636,136 964,136 974,166 964,196 636,196 626,166" fill="#252113" fill-opacity="0.94" stroke="#d8ff60" stroke-width="2"/>
+    <polygon points="642,142 958,142 966,166 958,190 642,190 634,166" fill="none" stroke="#9e8c54" stroke-width="1"/>
+    <polygon points="626,166 640,159 640,173" fill="#d8ff60"/>
+    <polygon points="974,166 960,159 960,173" fill="#d8ff60"/>
+  </g>
+
+  <!-- 5. ORNATE DIVIDER (x:620 y:230 w:360 h:32) -->
+  <g id="ui-divider">
+    <line x1="632" y1="246" x2="774" y2="246" stroke="#7d6e42" stroke-width="1.5"/>
+    <line x1="826" y1="246" x2="968" y2="246" stroke="#7d6e42" stroke-width="1.5"/>
+    <polygon points="800,236 814,246 800,256 786,246" fill="#18150d" stroke="#c9a640" stroke-width="1.5"/>
+    <circle cx="800" cy="246" r="2.5" fill="#d8ff60"/>
+  </g>
+
+  <!-- 6. HUD BAR FRAME (x:620 y:290 w:360 h:44) -->
+  <g id="ui-hud-bar">
+    <polygon points="630,296 970,296 976,312 970,328 630,328 624,312" fill="none" stroke="#8b7d4c" stroke-width="2"/>
+    <line x1="715" y1="296" x2="715" y2="303" stroke="#8b7d4c" stroke-width="1.5"/>
+    <line x1="800" y1="296" x2="800" y2="305" stroke="#c9a640" stroke-width="1.5"/>
+    <line x1="885" y1="296" x2="885" y2="303" stroke="#8b7d4c" stroke-width="1.5"/>
+  </g>
+
+  <!-- 7. MINIMAP BEZEL RING (x:620 y:360 w:280 h:280) -->
+  <g id="ui-minimap-frame">
+    <circle cx="760" cy="500" r="134" fill="none" stroke="#6c603a" stroke-width="2"/>
+    <circle cx="760" cy="500" r="127" fill="none" stroke="#36301f" stroke-width="1"/>
+    <path d="M760,362 L765,371 L755,371 Z" fill="#c9a640"/>
+    <path d="M760,638 L765,629 L755,629 Z" fill="#6c603a"/>
+    <path d="M622,500 L631,505 L631,495 Z" fill="#6c603a"/>
+    <path d="M898,500 L889,505 L889,495 Z" fill="#6c603a"/>
+  </g>
+
+  <!-- Artboard annotations for Illustrator editing (kept far below slices on row y=690+) -->
+  <g id="guide-labels" fill="#8f8564" font-family="monospace" font-size="13">
+    <text x="40" y="690">1. TITLE CREST: x40 y40 520x140 (#v-title-crest)   ·   2. PANEL FRAME: x40 y210 520x340 (#v-panel-frame)</text>
+    <text x="40" y="712">3. BUTTON: x620 y40 360x72 (#v-button)   ·   4. BUTTON HOVER: x620 y130 360x72 (#v-button-hover)</text>
+    <text x="40" y="734">5. DIVIDER: x620 y230 360x32 (#v-divider)   ·   6. HUD BAR: x620 y290 360x44 (#v-hud-bar)   ·   7. MINIMAP: x620 y360 280x280 (#v-minimap-frame)</text>
+  </g>
+</svg>
